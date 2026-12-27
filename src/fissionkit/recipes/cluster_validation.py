@@ -19,7 +19,7 @@ for two groups and Kruskal-Wallis for more.
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any, Optional, Union
+from typing import Any
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -27,7 +27,7 @@ from scipy import stats
 
 from ..thinning import thin
 
-Seed = Union[int, np.random.Generator, np.random.SeedSequence, None]
+Seed = int | np.random.Generator | np.random.SeedSequence | None
 
 __all__ = [
     "count_split_de",
@@ -175,8 +175,8 @@ def count_split_de(
     *,
     family: str = "poisson",
     epsilon: float = 0.5,
-    cluster: Optional[Callable[[NDArray], NDArray]] = None,
-    size: Optional[ArrayLike] = None,
+    cluster: Callable[[NDArray], NDArray] | None = None,
+    size: ArrayLike | None = None,
     random_state: Seed = None,
 ) -> dict[str, Any]:
     """Cluster on one thinned fold, test differential features on the other.
@@ -235,7 +235,7 @@ def naive_de(
     counts: ArrayLike,
     *,
     family: str = "poisson",
-    cluster: Optional[Callable[[NDArray], NDArray]] = None,
+    cluster: Callable[[NDArray], NDArray] | None = None,
     random_state: Seed = None,
 ) -> dict[str, Any]:
     """The double-dipping baseline: cluster and test on the same matrix.

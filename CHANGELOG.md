@@ -7,6 +7,14 @@ this project uses [Semantic Versioning](https://semver.org/).
 Entries describe user-visible behaviour: what changed, whether existing code
 or seeded results are affected, and what to do about it.
 
+## [0.3.0rc1] — 2026-12-27
+
+- Require Python 3.10 or later. The supported CI matrix covers 3.10–3.13.
+- Run the pinned minimum dependencies and minimum type checks on 3.10.
+- Use Node.js 24 compatible checkout and Python setup actions.
+- Keep the statistical algorithms, API and manuscript validation data unchanged.
+  Published v0.2.0 remains available under its original tag and DOI.
+
 ## [0.2.0] — 2026-09-20
 
 First public release. No changes to the package outside the version string;

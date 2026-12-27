@@ -9,7 +9,7 @@ description = "Data fission and data thinning for valid statistics after selecti
 readme = "README.md"
 license = {text = "MIT"}
 authors = [{name = "Xiangnan Han", email = "xiaohan-213@163.com"}]
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 dependencies = ["numpy>=1.22", "scipy>=1.8"]
 keywords = ["data thinning", "data fission", "selective inference",
             "post-selection inference", "statistics"]
@@ -17,7 +17,6 @@ classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Science/Research",
     "License :: OSI Approved :: MIT License",
-    "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
@@ -51,13 +50,4 @@ ignore_missing_imports = true   # scikit-learn ships no stubs
 files = ["src/fissionkit"]
 
 [tool.ruff]
-target-version = "py39"
-
-[tool.ruff.lint.pyupgrade]
-# The public annotations are evaluated at runtime by the test suite
-# (typing.get_type_hints), and the package supports Python 3.9, where the
-# PEP 604 form 'X | None' cannot be evaluated.  Without this setting ruff
-# rewrites Optional[X] back to 'X | None' whenever
-# 'from __future__ import annotations' is present - which is exactly how
-# 0.1.7-0.1.11 came to ship signatures that failed on 3.9.
-keep-runtime-typing = true
+target-version = "py310"

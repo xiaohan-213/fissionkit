@@ -28,7 +28,7 @@ from .recipes.model_selection import (
 )
 from .thinning import SUPPORTED_FAMILIES, thin
 
-__version__ = "0.2.0"
+__version__ = "0.3.0rc1"
 __all__ = [
     "SUPPORTED_FAMILIES",
     "bernoulli_fission",

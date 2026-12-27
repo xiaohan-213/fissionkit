@@ -27,6 +27,10 @@ four ready-to-run applied workflows.
 
 ## Install
 
+The current development version requires **Python 3.10 or newer**.
+CI covers Python 3.10–3.13 on Linux, macOS and Windows.
+The [manuscript validation experiments](validation/) use the archived v0.2.0 release.
+
 fissionkit is installed from this repository (pip needs `git` on the PATH):
 
 ```bash

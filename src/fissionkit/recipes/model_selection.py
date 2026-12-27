@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import warnings
 from collections.abc import Callable, Mapping
-from typing import Any, Optional, Union
+from typing import Any
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -27,7 +27,7 @@ from numpy.typing import ArrayLike, NDArray
 from ..fission import gaussian_fission
 from ..thinning import thin
 
-Seed = Union[int, np.random.Generator, np.random.SeedSequence, None]
+Seed = int | np.random.Generator | np.random.SeedSequence | None
 
 __all__ = ["evaluate_denoisers", "fission_lasso_inference", "select_rank"]
 
@@ -40,8 +40,8 @@ def select_rank(
     max_rank: int = 20,
     epsilon: float = 0.5,
     center: bool = False,
-    sigma2: Optional[ArrayLike] = None,
-    size: Optional[ArrayLike] = None,
+    sigma2: ArrayLike | None = None,
+    size: ArrayLike | None = None,
     random_state: Seed = None,
 ) -> dict[str, Any]:
     """Choose an SVD/PCA rank by out-of-fold sum-of-squares error.
@@ -76,7 +76,7 @@ def select_rank(
     # Declared up front: the two branches assign an array and a float, and
     # from NumPy 2.5 the array type is precise enough for mypy to reject the
     # second assignment when the type is inferred from the first.
-    base: Union[float, NDArray[np.float64]]
+    base: float | NDArray[np.float64]
     if center:
         m = train.mean(axis=0, keepdims=True)
         U, s, Vt = np.linalg.svd(train - m, full_matrices=False)
@@ -146,9 +146,9 @@ def fission_lasso_inference(
     X: ArrayLike,
     y: ArrayLike,
     *,
-    sigma2: Optional[float] = None,
+    sigma2: float | None = None,
     tau: float = 1.0,
-    alpha_lasso: Optional[float] = None,
+    alpha_lasso: float | None = None,
     level: float = 0.9,
     random_state: Seed = None,
 ) -> dict[str, Any]:

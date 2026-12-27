@@ -1,6 +1,6 @@
 # Validation experiments for fissionkit v0.2.0
 
-These analyses accompany Section 3.3 and Figure 4 of the SoftwareX manuscript. The software used for the simulations is the existing v0.2.0 tag (commit `a9724d24b59d4521d578ff63ed5dc9c3934326da`). This directory was added separately on main after the release.
+These analyses accompany the simulation-based validation and Figure 4 of the SoftwareX manuscript. The software used for the simulations is the existing v0.2.0 tag (commit `a9724d24b59d4521d578ff63ed5dc9c3934326da`). This directory was added separately on main after the release.
 
 ![Sensitivity of the four workflows](figures/validation.png)
 
@@ -42,7 +42,7 @@ python plot.py
 python arch_rev.py
 ```
 
-The original demo_rank_selection.py adds a constant background to four outer products. Section 3.3 uses a separate rank-four model without this background. The original demo_coverage.py compares against full-model coefficients. The new analysis reports both targets.
+The original demo_rank_selection.py adds a constant background to four outer products. The new rank experiment uses a separate rank-four model without this background. The original demo_coverage.py compares against full-model coefficients. The new analysis reports both targets.
 
 ## File guide
 

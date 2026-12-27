@@ -29,12 +29,10 @@ binomial counts not exceeding ``n_trials``).
 
 from __future__ import annotations
 
-from typing import Optional, Union
-
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-Seed = Union[int, np.random.Generator, np.random.SeedSequence, None]
+Seed = int | np.random.Generator | np.random.SeedSequence | None
 
 __all__ = ["SUPPORTED_FAMILIES", "thin"]
 
@@ -105,16 +103,16 @@ def _require_positive(value, name, family):
 def thin(
     X: ArrayLike,
     family: str,
-    epsilon: Optional[ArrayLike] = None,
-    K: Optional[int] = None,
+    epsilon: ArrayLike | None = None,
+    K: int | None = None,
     *,
-    sigma2: Optional[ArrayLike] = None,
-    Sigma: Optional[ArrayLike] = None,
-    size: Optional[ArrayLike] = None,
-    n_trials: Optional[ArrayLike] = None,
-    shape: Optional[ArrayLike] = None,
+    sigma2: ArrayLike | None = None,
+    Sigma: ArrayLike | None = None,
+    size: ArrayLike | None = None,
+    n_trials: ArrayLike | None = None,
+    shape: ArrayLike | None = None,
     random_state: Seed = None,
-) -> Union[NDArray[np.floating], NDArray[np.integer]]:
+) -> NDArray[np.floating] | NDArray[np.integer]:
     """Split ``X`` into independent folds by data thinning.
 
     Parameters

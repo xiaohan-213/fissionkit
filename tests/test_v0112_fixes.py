@@ -38,20 +38,14 @@ def test_covariance_validator_accepts_float_level_indefiniteness():
                  Sigma=S32.astype(np.float64) - 1e-4 * abs(w).max() * np.eye(p), random_state=0)
 
 
-def test_public_signatures_evaluate_without_pep604():
-    """The package supports Python 3.9, where 'X | None' (or any 'X | Y') in
-    an annotation cannot be evaluated; every public signature must use
-    Optional/Union.  ``inspect.signature`` renders the annotations as the
-    source strings under PEP 563, parameters and return alike, so the whole
-    signature is inspected without slicing source text."""
+def test_public_annotations_resolve_at_runtime():
+    """Check evaluation of deferred annotations with the runtime API."""
     import inspect
-    import re
 
     import fissionkit
 
     for name in fissionkit.__all__:
         obj = getattr(fissionkit, name)
-        if not callable(obj):
-            continue
-        sig = str(inspect.signature(obj))
-        assert not re.search(r"[\w\]\)] *\| *[\w\[]", sig), f"{name}: PEP 604 union in {sig}"
+        if callable(obj):
+            annotations = inspect.get_annotations(obj, eval_str=True)
+            assert "return" in annotations, name

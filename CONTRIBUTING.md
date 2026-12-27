@@ -11,7 +11,7 @@ independent. Applied recipes must additionally test their scientific claim
 (error control, coverage, or oracle consistency).
 
 Run `python -m pytest tests/` before opening a pull request; CI runs the same
-suite on Python 3.9-3.13 across Linux, macOS and Windows, plus lint and
+suite on Python 3.10-3.13 across Linux, macOS and Windows, plus lint and
 packaging checks.
 
 Any number quoted in a docstring, the README or the manuscript must be
@@ -24,12 +24,12 @@ run the suite on every supported interpreter and at the declared minimum
 dependency versions; `uv` makes this a few minutes' work:
 
 ```bash
-for v in 3.9 3.10 3.11 3.12 3.13; do
+for v in 3.10 3.11 3.12 3.13; do
   uv venv --python $v /tmp/fk-$v && uv pip install --python /tmp/fk-$v/bin/python -e ".[dev]"
   PYTHONPATH=src /tmp/fk-$v/bin/python -m pytest tests/ -q
   /tmp/fk-$v/bin/python -m mypy src/fissionkit
 done
-uv venv --python 3.9 /tmp/fk-min && uv pip install --python /tmp/fk-min/bin/python \
+uv venv --python 3.10 /tmp/fk-min && uv pip install --python /tmp/fk-min/bin/python \
   "numpy==1.22.4" "scipy==1.8.1" "scikit-learn==1.1.3" pytest mypy
 PYTHONPATH=src /tmp/fk-min/bin/python -m pytest tests/ -q
 /tmp/fk-min/bin/python -m mypy src/fissionkit

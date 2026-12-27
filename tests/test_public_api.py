@@ -56,10 +56,7 @@ def test_annotations_resolve(name, func):
         )
     except TypeError as exc:  # pragma: no cover - the other failure we are guarding
         pytest.fail(
-            f"{name}: annotation cannot be evaluated on this interpreter ({exc}). "
-            "PEP 604 unions such as 'X | None' evaluate only on Python >= 3.10; "
-            "with Python 3.9 supported, signatures must use Optional[...] / "
-            "Union[...] (the package shipped 'X | None' from 0.1.7 to 0.1.11)."
+            f"{name}: annotation cannot be evaluated on this interpreter ({exc})."
         )
     params = [
         p

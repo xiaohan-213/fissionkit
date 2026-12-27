@@ -132,7 +132,7 @@ _MUTATIONS = [
     ("keyword default", "recipes/model_selection.py", "epsilon: float = 0.8,", "epsilon: float = 0.7,", True),
     ("__all__ entry", "__init__.py", '    "kruskal_test",\n', "", True),
     ("comparison operator", "fission.py", "tau <= 0", "tau < 0", True),
-    ("annotation", "thinning.py", "K: Optional[int] = None,", "K: int = None,", True),
+    ("annotation", "thinning.py", "K: int | None = None,", "K: int = None,", True),
     ("module docstring", "thinning.py", "Data thinning for convolution-closed distributions.",
      "Data thinning for convolution-closed distributions (edited).", False),
     ("function docstring", "thinning.py", "Split ``X`` into independent folds by data thinning.",

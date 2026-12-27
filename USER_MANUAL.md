@@ -1,6 +1,6 @@
 # fissionkit User Manual
 
-**Version 0.2.0** · Data fission and data thinning for valid statistics after selection
+**Version 0.3.0rc1** · Data fission and data thinning for valid statistics after selection
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.22853159.svg)](https://doi.org/10.5281/zenodo.22853159)
 
@@ -67,12 +67,12 @@ Thinning divides the signal: a Poisson count with mean μ split with allocations
 
 | Layer | Technology |
 |---|---|
-| Language | Python ≥ 3.9 |
+| Language | Python ≥ 3.10 |
 | Numerical core | NumPy, SciPy |
 | Applied recipes | scikit-learn (k-means clustering, lasso), optional |
 | Typing | Fully annotated, ships `py.typed`, checked with mypy |
 | Packaging | setuptools / PEP 621 (`pyproject.toml`), version single-sourced from `fissionkit.__version__` |
-| Continuous integration | GitHub Actions — Ubuntu, macOS, Windows × Python 3.9–3.13, plus a run at the minimum supported dependency versions, type checking, linting and packaging checks |
+| Continuous integration | GitHub Actions — Ubuntu, macOS, Windows × Python 3.10–3.13, plus a run at the minimum supported dependency versions, type checking, linting and packaging checks |
 | Distribution | This GitHub repository; each release is archived on Zenodo with a DOI |
 | License | MIT |
 
@@ -84,7 +84,7 @@ Thinning divides the signal: a Poisson count with mean μ split with allocations
 
 | Item | Requirement |
 |---|---|
-| Python | 3.9, 3.10, 3.11, 3.12 or 3.13 |
+| Python | 3.10, 3.11, 3.12 or 3.13 |
 | Operating system | Linux, macOS or Windows (all three are tested in CI) |
 | git | Needed only for the `pip install "... @ git+https://..."` form of installation (see [3.2](#32-without-git)) |
 
@@ -147,7 +147,7 @@ pip install -e ".[dev]"
 
 ```bash
 python -c "import fissionkit; print(fissionkit.__version__)"
-# 0.2.0
+# 0.3.0rc1 (main branch)
 ```
 
 From a source checkout with the `dev` extra installed, the full test suite should pass:
@@ -661,7 +661,7 @@ The test suite checks statistical contracts, not only that the code runs.
 - **Every recipe** is checked for its scientific claim: Type I error control of count splitting on null data, coverage of the fission intervals, recovery of a planted rank, and agreement of the reference-free denoiser ranking with the oracle ranking.
 - **The public interface** is pinned: a snapshot records the name, kind and default of every parameter of every public function, other tests pin the values that seeded calls return, and the type annotations of every public function are resolved to catch broken annotations.
 
-CI runs the suite on Ubuntu, macOS and Windows with Python 3.9–3.13, and again at the minimum supported versions of NumPy, SciPy and scikit-learn.
+CI runs the suite on Ubuntu, macOS and Windows with Python 3.10–3.13, and again at the minimum supported versions of NumPy, SciPy and scikit-learn.
 
 ### 7.2 Post-Lasso Inference
 
@@ -846,10 +846,10 @@ Timings vary with hardware; the workloads and seeds are fixed.
 
 ### 10.2 Version
 
-- **Current version:** 0.2.0
-- **Released:** 2026-09-20
+- **Development version:** 0.3.0rc1
+- **Archived v0.2.0 release:** 2026-09-20
 - **Development status:** Beta
-- **DOI:** [10.5281/zenodo.22853159](https://doi.org/10.5281/zenodo.22853159)
+- **DOI for v0.2.0:** [10.5281/zenodo.22853159](https://doi.org/10.5281/zenodo.22853159)
 - **License:** MIT
 - **Change history:** `CHANGELOG.md`
 
@@ -861,7 +861,7 @@ Timings vary with hardware; the workloads and seeds are fixed.
 
 ### 10.4 Citation
 
-If you use fissionkit in published work, please cite the software together with the method papers listed in [1.1](#11-overview). Machine-readable metadata is in `CITATION.cff`, and the repository page offers it through "Cite this repository".
+For the archived v0.2.0 release, please cite the software together with the method papers listed in [1.1](#11-overview). The citation below refers to that archive. The main branch has its own CITATION.cff.
 
 ```bibtex
 @misc{han2026fissionkit,
@@ -952,4 +952,4 @@ fissionkit/
 
 ---
 
-*fissionkit 0.2.0 · MIT License · Copyright © 2026 Xiangnan Han*
+*fissionkit 0.3.0rc1 · MIT License · Copyright © 2026 Xiangnan Han*

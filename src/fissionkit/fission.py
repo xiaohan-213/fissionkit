@@ -36,12 +36,12 @@ requires that inference not use Z.
 
 from __future__ import annotations
 
-from typing import Any, Union, cast
+from typing import Any, cast
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-Seed = Union[int, np.random.Generator, np.random.SeedSequence, None]
+Seed = int | np.random.Generator | np.random.SeedSequence | None
 
 __all__ = [
     "bernoulli_fission",
