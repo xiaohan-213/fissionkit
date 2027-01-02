@@ -1,15 +1,7 @@
 """Scientific-property tests for the applied recipes.
 
-These tests verify the *statistical* claims the package makes, not just that
-code runs:
-- under a null (homogeneous) count matrix, double dipping produces wildly
-  anti-conservative p-values while count splitting produces ~uniform ones;
-- fission-based post-lasso confidence intervals attain nominal coverage while
-  the naive reuse of the same data undercovers;
-- out-of-fold rank selection recovers the true rank of a planted low-rank
-  Poisson matrix;
-- the reference-free denoiser score ranks denoisers identically to the true
-  (oracle) mean squared error.
+Fixed examples check rejection rates, coverage, held-out prediction errors
+and denoiser rankings. Simulation studies are documented under validation/.
 """
 import numpy as np
 import pytest
@@ -21,6 +13,7 @@ from fissionkit import (
     fission_lasso_inference,
     naive_de,
     select_rank,
+    thin,
 )
 
 SEED = 7
@@ -79,15 +72,28 @@ def test_fission_lasso_coverage():
     assert naive_cov < coverage
 
 
-def test_rank_selection_recovers_planted_rank():
+def test_rank_selection_minimises_held_out_error():
     rng = np.random.default_rng(SEED)
     n, p, r = 300, 80, 4
     U = rng.gamma(2.0, 1.0, size=(n, r))
     V = rng.gamma(2.0, 1.0, size=(r, p))
     Lam = U @ V / r + 0.5
     X = rng.poisson(Lam)
+    # Retain the original example check and verify the predictive criterion.
     res = select_rank(X, family="poisson", max_rank=12, random_state=rng)
-    assert abs(res["best_rank"] - r) <= 1
+    assert abs(res["best_rank"] - r) <= 1  # fixed-example tolerance only
+
+    epsilon = 0.4
+    folds = thin(X, "poisson", epsilon=[epsilon, 1 - epsilon], random_state=SEED + 1)
+    train, held_out = folds[..., 0], folds[..., 1]
+    u, singular, vt = np.linalg.svd(train.astype(float), full_matrices=False)
+    losses = []
+    for k in range(1, 13):
+        prediction = (u[:, :k] * singular[:k]) @ vt[:k]
+        losses.append(np.mean((held_out - prediction * ((1 - epsilon) / epsilon)) ** 2))
+    scored = select_rank(X, family="poisson", max_rank=12, epsilon=epsilon, random_state=SEED + 1)
+    np.testing.assert_allclose(scored["errors"], losses, rtol=1e-9, atol=1e-10)
+    assert scored["best_rank"] == int(np.argmin(losses)) + 1
 
 
 def test_denoiser_ranking_matches_oracle():
@@ -109,8 +115,7 @@ def test_denoiser_ranking_matches_oracle():
     oracle = {k: float(np.mean((fn(img.astype(float)) - truth) ** 2)) for k, fn in denoisers.items()}
     order = sorted(scores, key=scores.get)
     oracle_order = sorted(oracle, key=oracle.get)
-    # The claim is oracle-consistent *ranking*, so the whole order is checked,
-    # not only the best and worst entries.
+    # Compare complete rankings for this fixed image and candidate set.
     assert order == oracle_order
 
 

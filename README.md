@@ -4,13 +4,11 @@
 
 **Data fission and data thinning for valid statistics after selection.**
 
-`fissionkit` splits a *single* observation — a count, a Gaussian measurement, a
-whole matrix, an image — into independent parts that can play the roles of
-"training set" and "test set" even when there are no rows to split. It solves
-a concrete and pervasive problem: **using the same data twice** (cluster then
-test, select then infer, fit then evaluate) silently invalidates p-values,
-confidence intervals and model-selection criteria. Thinning and fission
-restore validity, at a user-controlled information price.
+`fissionkit` separates selection and evaluation within an observation.
+The sampling model and supplied parameters determine when folds are
+independent. Bernoulli fission supplies a conditional law for inference.
+Estimating nuisance parameters from the same observations can induce
+dependence between the copies.
 
 The package implements, under one API, the splitting recipes of:
 
@@ -29,7 +27,7 @@ four ready-to-run applied workflows.
 
 The current development version requires **Python 3.10 or newer**.
 CI covers Python 3.10–3.13 on Linux, macOS and Windows.
-The [manuscript validation experiments](validation/) use the archived v0.2.0 release.
+The [manuscript validation experiments](validation/) originally used the archived v0.2.0 release. See the [reproduction record](validation/REPRODUCTION.md) for the 0.3.0rc1 checks.
 
 fissionkit is installed from this repository (pip needs `git` on the PATH):
 
@@ -81,7 +79,7 @@ troubleshooting.
 | Differential expression after clustering (double dipping) | `count_split_de` | cluster on one thinned fold, test on the other (2 or more groups; NB size estimated automatically); Type-I error restored. `naive_de(family=...)` is the same-data baseline with the *same* test, for honest comparisons |
 | How many principal components? | `select_rank` | out-of-fold reconstruction error on thinned folds replaces the double-dipping scree plot |
 | Which denoiser, with no clean reference? | `evaluate_denoisers` | thin one photon-count image into two independent noisy copies; score denoisers Noise2Noise-style |
-| Confidence intervals after lasso selection | `fission_lasso_inference` | select on the fission copy, infer on the reserved copy (known-scale z or estimated-scale t mode); nominal coverage, with a diagnostic for misspecified noise scales |
+| Confidence intervals after lasso selection | `fission_lasso_inference` | select on the fission copy, infer on the reserved copy (known-scale z or estimated-scale t mode); selected-model projection intervals with a diagnostic for misspecified noise scales |
 
 Inputs must be dense NumPy arrays (sparse/AnnData adapters are on the roadmap). Each workflow has a runnable script under `examples/` using real data where
 it ships with the scientific Python stack (the scikit-image cell microscopy
@@ -101,11 +99,11 @@ n comparable to p cannot afford to discard half its rows. Thinning splits
 
 ## Testing
 
-The test suite checks the *statistical* contracts, not just execution: for
-every family it verifies by simulation that folds reconstruct the input, have
-the correct marginal law (KS / chi-square tests) and are independent, and for
-every recipe it verifies the scientific claim (error control, coverage, rank
-recovery, oracle-consistent denoiser ranking).
+Seeded tests check reconstruction, marginal laws, correlations and workflow
+outputs in specified examples. The rank test recomputes held-out prediction
+errors. The [simulation study](validation/) reports predictive agreement
+and algebraic rank selection separately. Denoiser scores target the input
+dose seen by the candidate. Full-dose agreement is measured empirically.
 
 ```bash
 python -m pytest tests/

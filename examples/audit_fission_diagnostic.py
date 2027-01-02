@@ -1,14 +1,8 @@
 """Regenerates the audit numbers quoted for fission_lasso_inference.
 
-Two claims in the documentation and the manuscript are numerical and were
-previously not backed by a shipped script:
-
-1. The misspecified-scale diagnostic (known-sigma mode) detects a genuinely
-   wrong scale with full power, never flags under normal errors with the
-   correct scale, and flags only a few percent of heavy-tailed (t3) samples
-   whose *marginal* scale is correct.
-2. The estimated-scale mode is asymptotically exact: at n = 30 its intervals
-   sit at the low edge of nominal 90% coverage.
+The first experiment measures the frequency of diagnostic flags under
+several noise distributions and variance specifications. The second
+measures empirical coverage of estimated-scale intervals at n = 30.
 
 Design.  Part 1: n = 300, p = 8, beta = (1.5, -1, 0, ..., 0), 200 replications
 each of (a) t3 errors scaled to unit variance with sigma2 = 1 supplied,

@@ -1,13 +1,8 @@
 """Choosing the number of components of a count matrix without double dipping.
 
-A rank-4 Poisson matrix (n=300 x p=80) is thinned; ranks are scored by
-out-of-fold reconstruction error.  The in-sample scree curve decreases
-monotonically and therefore always selects the largest rank allowed; the
-thinned curve turns near the planted rank.  Because the weakest planted
-component is close to the Poisson noise floor at this signal level, the
-out-of-fold criterion typically selects rank 3 (2-4 across seeds): it chooses
-the rank that is predictable from independent data, which is the honest
-answer, whereas the scree plot chooses the maximum regardless of the truth.
+The intensity has four latent factors plus a constant background.
+At seed 3 its uncentred matrix has numerical rank 5. The selected rank
+minimises held-out prediction error over candidate ranks 1 through 15.
 """
 import numpy as np
 
@@ -30,7 +25,7 @@ r, max_rank = 4, 15
 X = planted_matrix(rng, r=r)
 res = select_rank(X, family="poisson", max_rank=max_rank, random_state=rng)
 scree = in_sample_scree(X, max_rank)
-print("planted rank:", r, "| selected by thinning:", res["best_rank"],
+print("latent factors:", r, "| selected by thinning:", res["best_rank"],
       "| selected by in-sample scree:", int(np.argmin(scree) + 1), "(= max_rank; curve monotone:", bool(np.all(np.diff(scree) < 0)), ")")
 print("out-of-fold errors:", np.round(res["errors"], 3))
 print("in-sample errors:  ", np.round(scree, 3))

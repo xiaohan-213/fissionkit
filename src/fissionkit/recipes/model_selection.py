@@ -106,15 +106,10 @@ def evaluate_denoisers(
 
     Thins the count image into independent folds A and B; applies each
     denoiser to A (rescaled to the original intensity level) and scores it by
-    mean squared error against B (rescaled).  Because B is an independent
-    unbiased noisy view of the same underlying intensity, the *ranking* of
-    denoisers by this score matches the ranking by true (unobservable) MSE up
-    to a denoiser-independent constant.
-
-    Choose ``epsilon`` close to 1 (default 0.8) so that the fold the
-    denoisers see is near the full acquisition dose: the selected parameter
-    then targets the full-dose image, while the small reserved fold serves
-    only as an independent, unbiased judge.
+    mean squared error against B (rescaled).  Under Poisson thinning the expected
+    score is the risk at the reduced input dose plus a common noise term.
+    At epsilon=0.8 the input receives 80% of the expected counts. A different
+    candidate can minimise error at the full acquisition dose.
 
     Each denoiser must return a finite array with the shape of its input;
     violations raise immediately with the offending denoiser named.
@@ -156,39 +151,23 @@ def fission_lasso_inference(
 
     All options are keyword-only (since 0.1.16).
 
-    The response is fissioned: ``f = y + tau z`` drives lasso selection,
-    ``g = y - z / tau`` (independent of f when the noise scale is correct)
-    supports Gaussian inference on the selected design.
+    The selection copy f = y + tau z drives lasso selection. The inference
+    copy g = y - z / tau estimates the least-squares projection of the
+    conditional mean onto the selected design. Omitted predictors can
+    shift the target away from the original coefficients.
 
-    Two inference modes:
+    For fixed design, full-rank selected columns, independent Gaussian
+    errors and known correct variance, the selection and inference
+    contrasts are independent. Normal intervals use error variance
+    (1 + tau^{-2}) sigma2. With centred data this reasoning applies to
+    centred contrasts. The residual cross-product diagnostic can flag
+    variance mismatch. Matching variance under heavy tails does not
+    establish independence.
 
-    * ``sigma2`` given - the noise variance is treated as known; intervals
-      use normal quantiles and error variance (1 + tau^{-2}) sigma2, and a
-      residual cross-covariance diagnostic warns if the supplied sigma2 is
-      inconsistent with the data (a misspecified scale silently breaks the
-      independence of the two copies).  The decision statistic is the
-      empirically studentized mean of the residual cross-products, whose
-      nonzero mean is the signature of a scale mismatch.  It detects a
-      genuinely misspecified scale (variance 4 supplied as 1) with full power
-      and never flags under normal errors with the correct scale, while
-      flagging a small fraction of heavy-tailed (t3) samples whose marginal
-      scale is correct: 0.5% in the 200-replication audit shipped as
-      ``examples/audit_fission_diagnostic.py`` and 1.0-2.5% in earlier
-      audits with other seeds (small-rate Monte-Carlo variability).  Those
-      residual flags concentrate on samples whose realized noise variance has
-      drifted from the supplied value, so a warning in a heavy-tailed setting
-      is a signal to switch to sigma2=None, whose pilot estimate tracks the
-      realized scale.
-    * ``sigma2=None`` (default) - a pilot ordinary-least-squares fit of y on
-      the full design estimates the noise variance for generating the fission
-      noise; final intervals estimate the error variance from the residuals
-      of the inference copy on the selected design and use Student-t
-      quantiles with n - |S| degrees of freedom.  This mode requires
-      n - p >= 20 and is asymptotically exact rather than exact: the pilot
-      scale is estimated from the same response, and coverage at very small
-      samples sits at the low edge of nominal (0.896 pooled over 900
-      replications at n = 30, p in {5, 8, 10}, against a nominal 0.90;
-      ``examples/audit_fission_diagnostic.py`` regenerates this number).
+    With sigma2=None the pilot fit uses the full design and requires
+    n - p >= 20. The inference fit uses a residual variance estimate
+    and Student-t quantiles with n - |S| degrees of freedom. The pilot
+    reuses the response, so coverage is assessed empirically.
 
     All internal randomness (fission noise and the lasso cross-validation
     folds) derives from the single ``random_state``.
@@ -250,13 +229,7 @@ def fission_lasso_inference(
     # Decision statistic: a misspecified scale shifts the MEAN of the residual
     # cross-products w_i = e_f,i * e_g,i away from zero (by sigma2_true -
     # sigma2_supplied); the mean is studentized by the empirical sd of w.
-    # Under heavy-tailed errors the realized noise variance of a given sample
-    # drifts from its expectation, so a marginally correct sigma2 can still be
-    # wrong for the sample at hand; the statistic flags exactly those samples
-    # (drift in either direction).  examples/audit_fission_diagnostic.py
-    # measures the flag rate under t3 errors with a correct marginal sigma2
-    # (0.5% in the shipped seed; 1.0-2.5% in earlier seeds), 0% under normal
-    # errors, and 100% detection of a genuinely misspecified scale (4 vs 1).
+    # The diagnostic measures residual association and can miss nonlinear dependence.
     w = e_f * e_g
     sd_w = float(np.std(w, ddof=1))
     zstat = float(np.mean(w)) / (sd_w / np.sqrt(w.size)) if sd_w > 0 else 0.0

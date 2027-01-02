@@ -1,6 +1,8 @@
-# Validation experiments for fissionkit v0.2.0
+# Simulation-based validation of fissionkit
 
-These analyses accompany the simulation-based validation and Figure 4 of the SoftwareX manuscript. The software used for the simulations is the existing v0.2.0 tag (commit `a9724d24b59d4521d578ff63ed5dc9c3934326da`). This directory was added separately on main after the release.
+The [0.3.0rc1 source snapshot](https://github.com/xiaohan-213/fissionkit/tree/a045600a7b5061f9fa6efc2bd718f7e784534ee1) is the public reproduction target.
+The original simulations used [v0.2.0](https://doi.org/10.5281/zenodo.22853159).
+The [reproduction record](REPRODUCTION.md) describes the full rerun and the checks performed directly with 0.3.0rc1.
 
 ![Sensitivity of the four workflows](figures/validation.png)
 
@@ -10,37 +12,62 @@ These analyses accompany the simulation-based validation and Figure 4 of the Sof
 
 ## Reproduce the figure and tables
 
-Use a fresh checkout of this repository containing this directory. From the repository root in a POSIX shell, use Python 3.12.16 and a clean virtual environment. The commands create a new working directory to preserve the archived results.
+Run the following in Bash on Linux with Python 3.12.16 and Git. The first step checks out the exact source snapshot in a temporary directory. The package supports Python 3.10 or later. The pinned dependencies here describe the specific simulation environment.
 
 ```bash
+set -e
+tmp=$(mktemp -d)
+git clone https://github.com/xiaohan-213/fissionkit.git "$tmp/repo"
+cd "$tmp/repo"
+git checkout --detach a045600a7b5061f9fa6efc2bd718f7e784534ee1
+root="$PWD"
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -r validation/requirements.txt
-python -m pip install "git+https://github.com/xiaohan-213/fissionkit.git@a9724d24b59d4521d578ff63ed5dc9c3934326da"
-export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
-work=$(mktemp -d)
-cp validation/scripts/*.py validation/results/*.csv "$work/"
-cd "$work"
+python -m pip install --no-deps .
+python -c "import fissionkit as fk; print(fk.__version__); assert fk.__version__ == '0.3.0rc1'"
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 MPLBACKEND=Agg
+mkdir "$tmp/check"
+cp validation/scripts/*.py validation/results/*.csv "$tmp/check/"
+cd "$tmp/check"
 python summary.py
 python plot.py
 python verify.py
 ```
 
+This regenerates the summaries and Figure 4 from the stored data and checks selected examples.
+
 ## Reproduce from independent simulations
 
-Continue in the same temporary working directory. The following commands replace the copied CSV files. Run every step to avoid mixing old and new results.
+In the same shell, create an empty working directory and copy only the scripts. The last command compares the 14 newly generated CSV files with the stored results.
 
 ```bash
-python run.py reg 4
-python run.py nb 4
-python other.py rank 3
-python other.py dep 3
-python other.py den 3
-python full.py original 3
+mkdir "$tmp/fresh"
+cp "$root"/validation/scripts/*.py "$tmp/fresh/"
+cd "$tmp/fresh"
+python run.py reg 7
+python run.py nb 7
+python other.py rank 7
+python other.py dep 7
+python other.py den 7
+python full.py original 7
 python summary.py
 python plot.py
 python arch_rev.py
+python - "$root/validation/results" <<'CHECK'
+from pathlib import Path
+import sys
+reference = Path(sys.argv[1])
+files = sorted(reference.glob("*.csv"))
+assert len(files) == 14
+for f in files:
+    if f.read_bytes() != Path(f.name).read_bytes():
+        raise SystemExit(f"Byte difference in {f.name}")
+print("All 14 CSV files match.")
+CHECK
 ```
+
+Byte comparisons are sensitive to line endings, numerical library versions and platform-specific rounding. If a comparison fails, examine the numerical differences in the reported file.
 
 The original demo_rank_selection.py adds a constant background to four outer products. The new rank experiment uses a separate rank-four model without this background. The original demo_coverage.py compares against full-model coefficients. The new analysis reports both targets.
 

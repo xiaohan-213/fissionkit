@@ -30,7 +30,7 @@ Many analyses use the same data twice: cluster the cells, then test which genes 
 
 The classical remedy is to split the sample: select on one half of the rows, infer on the other. That is often impossible. A single-cell matrix has no second population of *these* cells, an image is one observation, and a regression with *n* close to *p* cannot afford to lose half its rows.
 
-fissionkit splits **within** each observation instead. A count, a Gaussian measurement, a whole matrix or an image is divided into parts that are statistically independent (or whose conditional law is known exactly), so that one part can drive selection and another can support inference. The price is paid in information rather than in observations, and the user chooses how much of each part receives.
+fissionkit splits within an observation. The sampling model and required parameters determine when the resulting parts are independent or when a conditional law is available. The allocation controls the information available to each step.
 
 fissionkit implements, under one API, the splitting recipes of:
 
@@ -210,8 +210,8 @@ The rate parameters λ of the gamma, exponential and chi-squared families never 
 ### 4.4 `fissionkit.recipes.model_selection` — Model Selection
 
 - **`select_rank`** — thins a matrix into a training and a test fold, fits truncated SVDs of increasing rank on the training fold, and scores each rank by its error in predicting the test fold. The in-sample scree curve always decreases with rank; the out-of-fold curve turns where additional components stop being reproducible.
-- **`evaluate_denoisers`** — thins one photon-count image into two independent noisy copies, applies each candidate denoiser to the first and scores it against the second. The ranking of denoisers by this score matches their ranking by the true, unobservable error.
-- **`fission_lasso_inference`** — fissions the response, selects predictors with the lasso on the selection copy, and computes confidence intervals for the selected coefficients on the independent inference copy.
+- **`evaluate_denoisers`** — scores denoisers on rescaled, reduced-dose Poisson inputs using an independent fold. The expected score adds a candidate-independent noise term to the reduced-dose risk. The full-dose ordering can differ.
+- **`fission_lasso_inference`** — selects predictors on one copy and estimates coefficients of the selected-model projection on the other. See Section 6.9 for assumptions.
 
 ---
 
@@ -344,7 +344,7 @@ evaluate_denoisers(image_counts, denoisers, *, epsilon=0.8, n_repeats=1,
 |---|---|---|
 | `image_counts` | integer array | One photon-count (Poisson) image, any shape |
 | `denoisers` | mapping | `{name: function}`; each function takes a float image and returns a finite array of the same shape |
-| `epsilon` | float in (0, 1) | Fraction of the dose the denoisers see. Keep it close to 1 so that the selected setting suits the full-dose image; the reserved fold only serves as an independent judge |
+| `epsilon` | float in (0, 1) | Fraction of the expected counts allocated to the input. At 0.8 the input receives 80% and the scoring fold receives 20%. |
 | `n_repeats` | int ≥ 1 | Number of independent thinnings averaged |
 
 Returns `{name: score}`, lower is better. The absolute score includes the noise of the judging fold and is not an estimate of the error itself; compare scores only with each other.
@@ -372,7 +372,7 @@ Returns a dictionary:
 | `ci` | Array of shape `(len(support), 2)`: lower and upper limits, row *j* for `support[j]` |
 | `level` | The confidence level used |
 | `sigma2_mode` | `"known"` or `"estimated"` |
-| `diagnostic` | Studentised mean of the residual cross-products of the two copies. Values far from zero indicate that the copies are not independent; in known-scale mode a warning is issued when its absolute value exceeds 4 |
+| `diagnostic` | Studentised mean of residual cross-products. Absolute values above 4 trigger a warning for supplied variance. This diagnostic can flag scale mismatch but cannot establish independence. |
 | `note` | Present only in estimated-scale mode when n − p < 40: a reminder that intervals may mildly undercover at such sample sizes |
 
 If the lasso selects nothing, `support` and `coef` are empty, `ci` has shape `(0, 2)` and `diagnostic` is NaN.
@@ -546,14 +546,14 @@ from fissionkit import select_rank
 rng = np.random.default_rng(3)
 n, p, r = 300, 80, 4
 Lam = rng.gamma(2.0, 1.0, (n, r)) @ rng.gamma(2.0, 1.0, (r, p)) / r + 0.5
-X = rng.poisson(Lam)                              # a planted rank-4 Poisson matrix
+X = rng.poisson(Lam)                              # four factors plus a constant background
 
 res = select_rank(X, family="poisson", max_rank=15, random_state=rng)
 print(res["best_rank"])                           # 3
 print(res["errors"][:6].round(3))                 # [2.653 2.603 2.582 2.618 2.689 2.763]
 ```
 
-The out-of-fold error falls, reaches its minimum and rises again, whereas the in-sample reconstruction error of the same matrix decreases monotonically and would always select the largest rank allowed. Here the weakest planted component lies close to the Poisson noise floor, and the criterion selects rank 3: the number of components that can be reproduced on independent data. Across 20 seeds it selects 2, 3 or 4 (see [7.4](#74-rank-selection)).
+At seed 3 the uncentred mean matrix has numerical rank 5, including the constant background. Rank 3 minimises held-out error. Section 7.4 summarises the choices across 20 seeds.
 
 For Gaussian data pass the noise variance, and use `center=True` for the PCA convention. Continuing the example above:
 
@@ -620,9 +620,9 @@ for j, k in enumerate(res["support"]):
 **Choosing a mode.**
 
 - `sigma2=<value>` (known scale): use it when the noise variance is genuinely known, for example from the measurement process. Intervals use normal quantiles, and the diagnostic checks the supplied value against the data.
-- `sigma2=None` (estimated scale, the default): the scale of the fission noise comes from a least-squares fit on the full design, and the intervals estimate the error variance from the inference copy and use Student-t quantiles. It requires n − p ≥ 20 and is asymptotically exact; at very small samples coverage sits at the low edge of nominal (see [7.2](#72-post-lasso-inference)).
+- `sigma2=None` estimates scale from the full-model fit and uses a residual variance estimate on the selected design with Student-t quantiles. This requires n − p ≥ 20. Reusing the response for scale estimation can induce dependence. Coverage is assessed empirically.
 
-**What the intervals cover.** Each interval is for the coefficient of a selected predictor in the regression on the selected predictors only. It equals the coefficient in the true model whenever the selected set contains every predictor with a non-zero effect.
+**What the intervals cover.** For fixed design and full-column-rank selected matrix X_S, the target is the least-squares projection of the conditional mean onto X_S. Omitted predictors can change this target relative to the original coefficients. Known-variance normal intervals have conditional marginal coverage under independent Gaussian errors, correct variance and independent selection and inference contrasts. For centred data, the argument applies to the centred contrasts used by selection and slope estimation.
 
 **Choosing `tau`.** A smaller `tau` gives the lasso a cleaner copy and so a better selection, at the price of wider intervals; a larger `tau` does the opposite. `tau=1.0` splits the information evenly.
 
@@ -640,7 +640,7 @@ The `examples/` directory of the repository contains runnable scripts. Running t
 | Script | What it shows | Run time |
 |---|---|---|
 | `demo_cluster_validation.py` | Double dipping versus count splitting on a null single-cell-like matrix, for one seed and averaged over 20; writes `fig_cluster_validation.pdf/png` | seconds |
-| `demo_rank_selection.py` | Out-of-fold versus in-sample scree on a planted rank-4 matrix, over 20 seeds | under a second |
+| `demo_rank_selection.py` | Out-of-fold versus in-sample scree on a four-factor model with background, over 20 seeds | under a second |
 | `demo_denoising.py` | Reference-free denoiser selection on the scikit-image `cell` image; writes `fig_denoising.pdf/png` | seconds |
 | `demo_fission_inference.py` | Post-lasso intervals on the scikit-learn diabetes data (the example in [6.9](#69-confidence-intervals-after-lasso-selection)) | seconds |
 | `demo_coverage.py` | Coverage of fission intervals versus naive same-data intervals, 60 replications | seconds |
@@ -657,8 +657,8 @@ Every number in this section is printed by a script in `examples/` and can be re
 
 The test suite checks statistical contracts, not only that the code runs.
 
-- **Every thinning family** is checked by seeded simulation with 40,000 draws: the folds must sum exactly to the input, each fold must follow its theoretical distribution (Kolmogorov–Smirnov or chi-square test against the target law), and the folds must be independent (a correlation test, and for the Poisson family a chi-square test of the joint table, since zero correlation alone does not imply independence). The per-test false-alarm rate is 10⁻⁴.
-- **Every recipe** is checked for its scientific claim: Type I error control of count splitting on null data, coverage of the fission intervals, recovery of a planted rank, and agreement of the reference-free denoiser ranking with the oracle ranking.
+- **Thinning tests** check reconstruction and marginal distributions and measure pairwise correlation. A joint-table test provides a further check for Poisson data. These simulations can detect specific departures from the model. Mutual independence requires a model-based argument.
+- **Workflow tests** check rejection rates, interval coverage and denoiser rankings in fixed examples. The rank test recomputes every held-out loss and checks its minimiser. The [validation study](validation/) separately measures predictive agreement and selection of the algebraic rank.
 - **The public interface** is pinned: a snapshot records the name, kind and default of every parameter of every public function, other tests pin the values that seeded calls return, and the type annotations of every public function are resolved to catch broken annotations.
 
 CI runs the suite on Ubuntu, macOS and Windows with Python 3.10–3.13, and again at the minimum supported versions of NumPy, SciPy and scikit-learn.
@@ -681,7 +681,7 @@ CI runs the suite on Ubuntu, macOS and Windows with Python 3.10–3.13, and agai
 | Student t₃ scaled to variance 1 | 1 (correct on average) | 0.005 |
 | Normal, variance 4 | 1 (wrong) | 1.000 |
 
-The rare warnings under heavy tails fall on samples whose realised noise variance has drifted from its expected value; in a heavy-tailed setting a warning is a signal to switch to `sigma2=None`.
+Under non-Gaussian errors, matching the variance can leave the copies dependent. The cross-product diagnostic measures residual association. Estimating the variance does not restore Gaussian independence.
 
 Part 2 — coverage of the estimated-scale mode at the smallest sample it accepts (n = 30, 300 replications per row, nominal 0.90):
 
@@ -701,19 +701,19 @@ Part 2 — coverage of the estimated-scale mode at the smallest sample it accept
 | Single seed | 0.37 | 0.03 |
 | Mean over 20 seeds (range) | 0.374 (0.32–0.43) | 0.055 (0.01–0.09) |
 
-With 150 genes, the Monte-Carlo standard error of a rejection rate near 5% is about 1.8 percentage points. The same double-dipped clustering tested with the exact Poisson test, which does not fit these overdispersed counts, rejects 51% of the genes.
+Features within a matrix share clustering decisions. The [validation study](validation/) computes uncertainty across independent matrices using one rejection fraction per matrix.
 
 ### 7.4 Rank Selection
 
-`examples/demo_rank_selection.py` — a planted rank-4 Poisson matrix (300 × 80), ranks 1–15:
+`examples/demo_rank_selection.py` — four factors plus a constant background (300 × 80), ranks 1–15:
 
 | Criterion | Selected rank |
 |---|---|
 | Out-of-fold error (`select_rank`), seed 3 | 3 |
-| Out-of-fold error, 20 further seeds | 2 (3 seeds), 3 (14 seeds), 4 (3 seeds) |
+| Out-of-fold error, seeds 0–19 | 2 (3 seeds), 3 (14 seeds), 4 (3 seeds) |
 | In-sample scree | 15, the maximum allowed, in every seed |
 
-The weakest planted component lies close to the Poisson noise floor at this signal level, so the out-of-fold criterion usually selects the rank that is reproducible on independent data rather than the planted rank.
+The count matrix is generated from four factors and a constant background. The uncentred intensity has rank 5 at seed 3. The validation study separately uses rank-four means and compares selected ranks with a predictive oracle.
 
 ### 7.5 Denoiser Selection
 
@@ -737,8 +737,8 @@ Timings vary with hardware; the workloads and seeds are fixed.
 
 - **Dense arrays only.** Sparse matrices are refused; convert them with `.toarray()`. Sparse and AnnData input are on the roadmap.
 - **Known parameters must be right.** Thinning and fission are exact only when the known parameter (`sigma2`, `Sigma`, `size`, `n_trials`, `shape`) is correct. A wrong value leaves the parts dependent, and except for the diagnostic in `fission_lasso_inference`, nothing in the output shows it.
-- **Estimated negative binomial sizes.** When `count_split_de` estimates `size`, a truly overdispersed gene that sampling noise places in the "no overdispersion" fallback leaves a small residual dependence between the folds. In stress tests (mild and strong overdispersion, n as small as 60) this did not inflate the Type I error, whose dispersion-robust tests absorb it; extreme overdispersion combined with aggressive clustering has not been ruled out.
-- **`fission_lasso_inference`** requires centred data ([6.9](#69-confidence-intervals-after-lasso-selection)); its estimated-scale mode requires n − p ≥ 20 and is asymptotically rather than exactly valid; for p close to or above n, `sigma2` must be supplied. The intervals target the coefficients of the selected submodel.
+- **Estimated negative binomial sizes.** Estimating size from the same counts can induce dependence across folds. The [validation study](validation/) compares known, estimated and misspecified sizes across count models and allocations.
+- **`fission_lasso_inference`** uses centred data and requires n − p ≥ 20 for the estimated-scale mode. Its approximate intervals target selected-model projection coefficients.
 - **`count_split_de` and `naive_de`** support the `poisson` and `negative_binomial` families.
 - **Bernoulli fission** provides the conditional law P(X = 1 | f); building the conditional likelihood for a particular model is left to the user ([6.5](#65-bernoulli-fission)).
 - **Splitting spends information.** Each part is less precise than the full data. The allocation should be fixed before the data are examined; choosing it by trying several allocations and keeping the most favourable result reintroduces the double dipping that splitting removes.
@@ -797,9 +797,9 @@ Timings vary with hardware; the workloads and seeds are fixed.
 
 **Cause (b):** `sigma2` does not match the noise variance of the data.
 
-**Cause (c):** heavy-tailed errors, where a correct average variance can still be wrong for the sample at hand (about 0.5% of samples in the audit of [7.2](#72-post-lasso-inference)).
+**Cause (c):** heavy tails can produce large residual cross-products even with a correct marginal variance.
 
-**Fix:** centre `y` and `X`; if the warning remains, use `sigma2=None`.
+**Checks:** verify centring, the supplied variance and the error model. Use estimated scale for unknown variance under the working model. Assess heavy tails separately.
 
 ### 9.10 The Lasso Selected Nothing
 
